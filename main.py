@@ -2,12 +2,12 @@ import bisect,json,math,os
 I="insufficient_data";N="no_change"
 def md(a):
  b=sorted(a);n=len(b)
- return 0.0 if n==0 else .5*(b[(n-1)//2]+b[n//2])
+ return 0 if n==0 else .5*(b[(n-1)//2]+b[n//2])
 def mf(x):
  n=len(x)
  return [sum(x[i-1:i+2])-min(x[i-1:i+2])-max(x[i-1:i+2])if 0<i<n-1 else x[i] for i in range(n)]
 def rm(x):
- n=len(x);o=[0.0]*n;lo=0;hi=0;sm=0.0
+ n=len(x);o=[0]*n;lo=0;hi=0;sm=0
  for i in range(n):
   a=max(0,i-2);b=min(n,i+3)
   while hi<b:sm+=x[hi];hi+=1
@@ -19,14 +19,14 @@ def tc(a,b):
  if na<12:return None
  base=md(b[na-12:na-6]);c=0
  for i in range(na-1,na-7,-1):
-  if b[i]-base>0.08:c+=1
+  if b[i]-base>.08:c+=1
   else:break
  if c<2 or c>5:return None
  if a[-1]-a[na-c]>=7:return None
  tm=md(b[na-c:]);pr=md(b[na-c-6:na-c])
- if tm-pr<0.20:return None
+ if tm-pr<.2:return None
  for j in range(na-c-5):
-  if abs(md(b[j:j+6])-tm)<0.12:return (N,None)
+  if abs(md(b[j:j+6])-tm)<.12:return (N,None)
  return (I,None)
 def c(t,v):
  n=len(t)
@@ -36,12 +36,12 @@ def c(t,v):
  for i in range(n-1):
   if sv[i+1]-sv[i]>g:g=sv[i+1]-sv[i];gi=i
  gt=None
- if g>0.8 and gi>1:
+ if g>.8 and gi>1:
   th=sv[gi];r=0
   for z in lv:
    r=r+1 if z<=th else 0
    if r>=3:gt=th;break
- ref=sv[(n-1)*17//20];th2=ref-0.8
+ ref=sv[(n-1)*17//20];th2=ref-.8
  keep=[True]*n;i=0
  while i<n:
   if lv[i]<th2:
@@ -55,7 +55,7 @@ def c(t,v):
    if lv[i]<=gt:keep[i]=False
  at=[a for a,k in zip(t,keep)if k];ay=[a for a,k in zip(lv,keep)if k];na=len(at)
  if na<15 or at[-1]-at[0]<14:return I,None
- hi=[0.0]*na;w=[]
+ hi=[0]*na;w=[]
  for i in range(na):
   bisect.insort(w,ay[i])
   if i>15:del w[bisect.bisect_left(w,ay[i-16])]
@@ -65,10 +65,10 @@ def c(t,v):
  nc=len(ct);mfa=mf(ay);s=rm(mf(cy));sa=rm(mfa)
  bg=md(s[:max(6,min(15,nc//4))])
  df=sorted(abs(a-b)for a,b in zip(s,s[1:]))
- sg=1.4826*(df[len(df)//2]if df else 0.0)
+ sg=1.4826*(df[len(df)//2]if df else 0)
  r=tc(at,mfa)
  if r is not None:return r
- px,py,qx,qy,qz=[0.0],[0.0],[0.0],[0.0],[0.0]
+ px,py,qx,qy,qz=[0],[0],[0],[0],[0]
  for x,y in zip(ct,s):
   px.append(px[-1]+x);py.append(py[-1]+y);qx.append(qx[-1]+x*x);qy.append(qy[-1]+y*y);qz.append(qz[-1]+x*y)
  def sf(a,b):
@@ -94,58 +94,58 @@ def c(t,v):
   if bh is None or e<bh[0]:bh=(e,h)
  if bh is None:return N,None
  h=bh[1];pre=md(s[:h])
- m=nc-h;sx=px[nc]-px[h];sy=py[nc]-py[h];sxx=qx[nc]-qx[h];sxy=qz[nc]-qz[h];d=m*sxx-sx*sx;u=(m*sxy-sx*sy)/d if d else 0.0;ic=(sy-u*sx)/m
+ m=nc-h;sx=px[nc]-px[h];sy=py[nc]-py[h];sxx=qx[nc]-qx[h];sxy=qz[nc]-qz[h];d=m*sxx-sx*sx;u=(m*sxy-sx*sy)/d if d else 0;ic=(sy-u*sx)/m
  late=md(s[-max(3,nc//8):])
- jump=late-pre;rise=u*(ct[-1]-ct[h]);sig=max(0.08,2.5*sg)
+ jump=late-pre;rise=u*(ct[-1]-ct[h]);sig=max(.08,2.5*sg)
  pk=max(s);pi=s.index(pk)
  bk=None
  for k in range(8,nc-7):
   if ct[k-1]-ct[0]<10 or ct[-1]-ct[k]<14:continue
   pk_=md(s[max(0,k-15):k]);qk_=md(s[k:min(nc,k+15)])
-  if qk_-pk_>max(0.08,2.0*sg) and late-pk_>0.06:
+  if qk_-pk_>max(.08,2*sg) and late-pk_>.06:
    if bk is None or qk_-pk_>bk[0]:bk=(qk_-pk_,k,pk_,qk_)
- lab=None;onset=None
+ lab=None;A=None
  pre2=md(s[max(0,pi-25):pi])if pi>0 else pre
- if pk-pre2>0.18 and late-pre2<0.12:
-  thr=pre2+0.7*(pk-pre2);a=pi
+ if pk-pre2>.18 and late-pre2<.12:
+  thr=pre2+.7*(pk-pre2);a=pi
   while a>0 and s[a-1]>=thr:a-=1
   b=pi
   while b<nc-1 and s[b+1]>=thr:b+=1
   cnt=sum(s[k]-pre2>.10 for k in range(a,b+1))
   ret=md(s[b+1:min(nc,b+7)])if b+1<nc else pre2
-  if cnt>=2 and ct[b]-ct[a]<=25 and ret-pre2<0.12 and nc-1-b>=7:
+  if cnt>=2 and ct[b]-ct[a]<=25 and ret-pre2<.12 and nc-1-b>=7:
    lab="spike_recovery"
-   onset=.5*(ct[a-1]+ct[a])if a>0 else ct[a]
+   A=.5*(ct[a-1]+ct[a])if a>0 else ct[a]
  if lab is None and (jump>sig or rise>sig):
-  if rise>0.5*max(jump,0.01) and u>0.003:
+  if rise>.5*max(jump,.01) and u>.003:
    lab="sustained_rise"
-   onset=min(max((pre-ic)/u,ct[0]),ct[-1])
-   thr2=pre+max(0.04,1.5*sg);fc=None
+   A=min(max((pre-ic)/u,ct[0]),ct[-1])
+   thr2=pre+max(.04,1.5*sg);fc=None
    for j in range(h,nc-4):
     if all(s[j+d]>thr2 for d in range(5)):fc=ct[j];break
-   if fc is not None:onset=0.5*(onset+fc)
+   if fc is not None:A=.5*(A+fc)
   else:
    lab="step_stable"
-   onset=so(bk[1]if bk is not None else h,pre+0.5*jump)
+   A=so(bk[1]if bk is not None else h,pre+.5*jump)
  if lab is None and bk is not None:
   lab="step_stable"
-  onset=so(bk[1],bk[2]+.5*(bk[3]-bk[2]))
+  A=so(bk[1],bk[2]+.5*(bk[3]-bk[2]))
  if lab is None:return N,None
- ai=bisect.bisect_left(at,onset)
+ ai=bisect.bisect_left(at,A)
  tn=sum(y-bg>.08 for y in sa[ai:])
  if 2<=tn<=5 and na-ai<=5 and ai>0:
   mid=.5*(at[ai-1]+at[ai])
   if at[-1]-mid<7:
    pb=sa[:max(0,ai-6)]
-   if pb and abs(md(sa[ai:])-md(pb))<0.12:return N,None
+   if pb and abs(md(sa[ai:])-md(pb))<.12:return N,None
    return I,None
- pn=ai;qn=na-ai;ps=at[ai-1]-at[0]if ai else 0;qs=at[-1]-at[ai]
- conf=pn>=6 and ps>=10 and qn>=7 and qs>=14
+ ps=at[ai-1]-at[0]if ai else 0;qs=at[-1]-at[ai]
+ conf=ai>=6 and ps>=10 and na-ai>=7 and qs>=14
  if not conf:
-  if lab=="spike_recovery":return lab,onset
-  if qs>=14 and late-pre>0.25:return lab,onset
+  if lab=="spike_recovery":return lab,A
+  if qs>=14 and late-pre>.25:return lab,A
   return N,None
- return lab,onset
+ return lab,A
 def m():
  e=os.getenv;in_dir=e("MAKEFUN_INPUT_DIR","/input");out_dir=e("MAKEFUN_OUTPUT_DIR","/output")
  J=os.path.join;fi=math.isfinite
@@ -155,15 +155,13 @@ def m():
  except OSError:
   names=[]
  for fn in names:
-  stem=fn[:-3]
   try:
-   data=json.load(open(J(in_dir,fn),encoding="utf-8"))
+   data=json.load(open(J(in_dir,fn)))
    tt=[a for a,b in zip(data["timestamps"],data["values"])if fi(a)and fi(b)and b>0]
    vv=[b for a,b in zip(data["timestamps"],data["values"])if fi(a)and fi(b)and b>0]
-   lab,onset=c(tt,vv)
-   if onset is not None:onset=min(max(onset,tt[0]),tt[-1])
+   lab,A=c(tt,vv)
+   if A is not None:A=min(max(A,tt[0]),tt[-1])
   except Exception:
-   lab,onset=I,None
-  open(J(out_dir,stem+".out"),"w",encoding="utf-8").write(json.dumps({"label":lab,"onset_time":onset})+"\n")
-if __name__=="__main__":
- m()
+   lab,A=I,None
+  open(J(out_dir,fn[:-3]+".out"),"w").write(json.dumps({"label":lab,"onset_time":A})+"\n")
+m()
