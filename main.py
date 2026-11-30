@@ -24,18 +24,6 @@ def lq(xs,ys):
   q=x-mx;u+=q*(y-my);d+=q*q
  s=u/d if d else 0.0
  return s,my-s*mx
-def se(xs,ys):
- s,i=lq(xs,ys)
- return sum((y-s*x-i)**2 for x,y in zip(xs,ys))
-def rol(x,w):
- n=len(x);o=[0.0]*max(0,n-w+1)
- if n<w:return o
- s=sorted(x[:w]);m=w//2
- o[0]=s[m] if w%2 else .5*(s[m-1]+s[m])
- for k in range(1,n-w+1):
-  del s[bisect.bisect_left(s,x[k-1])];bisect.insort(s,x[k+w-1])
-  o[k]=s[m] if w%2 else .5*(s[m-1]+s[m])
- return o
 def rq(x):
  n=len(x);o=[0.0]*n;s=[]
  for i in range(n):
@@ -43,43 +31,6 @@ def rq(x):
   if i>15:del s[bisect.bisect_left(s,x[i-16])]
   o[i]=s[min(len(s)-1,int(.85*(len(s)-1)))]
  return o
-def kink(s,tt,a,b):
- bt=None
- for k in range(a,b+1):
-  A=s[max(0,k-20):k];B=s[k:k+15]
-  if len(A)<6 or len(B)<8:continue
-  e=se(tt[max(0,k-20):k],A)+se(tt[k:k+15],B)
-  if bt is None or e<bt[0]:bt=(e,k)
- return bt[1] if bt else None
-def hinge(s,tt,lo,hi,thr,bg):
- n=len(s);W=20
- px=[0.0];py=[0.0];qx=[0.0];qy=[0.0];qz=[0.0]
- for x,y in zip(tt,s):
-  px.append(px[-1]+x);py.append(py[-1]+y);qx.append(qx[-1]+x*x);qy.append(qy[-1]+y*y);qz.append(qz[-1]+x*y)
- def sf(a,b):
-  m=b-a
-  if m<3:return 1e9
-  d=py[b]-py[a]
-  return qy[b]-qy[a]-d*d/m
- def sl(a,b):
-  m=b-a
-  if m<4:return 1e9
-  sx=px[b]-px[a];sy=py[b]-py[a];sxx=qx[b]-qx[a];sxy=qz[b]-qz[a];syy=qy[b]-qy[a]
-  d=m*sxx-sx*sx
-  if d<=0:return sf(a,b)
-  u=(m*sxy-sx*sy)/d;ic=(sy-u*sx)/m
-  return syy-2*u*sxy-2*ic*sy+u*u*sxx+2*u*ic*sx+m*ic*ic
- bt=None
- for h in range(max(6,lo),min(n-4,hi)+1):
-  if tt[h-1]-tt[0]<10 or tt[-1]-tt[h]<14:continue
-  if md(s[h+3:min(n,h+18)])-md(s[max(0,h-18):max(0,h-3)])<=thr:continue
-  b1=min(n,h+10);b2=min(n,h+20)
-  if b1-h<3 or b2-b1<3:continue
-  if md(s[b1:b2])-md(s[h:b1])<=0.005:continue
-  if abs(md(s[max(0,h-W):h])-bg)>thr:continue
-  e=sf(max(0,h-W),h)+sl(h,min(n,h+W))
-  if bt is None or e<bt[0]:bt=(e,h)
- return bt[1] if bt else None
 def tailc(at,sa):
  na=len(at)
  if na<12:return None
@@ -88,9 +39,10 @@ def tailc(at,sa):
   if sa[i]-base>0.08:c+=1
   else:break
  if c<2 or c>5:return None
- mid=.5*(at[na-c-1]+at[na-c])
- if at[-1]-mid>=7:return None
+ if at[-1]-at[na-c]>=7:return None
  tm=md(sa[na-c:])
+ pr=md(sa[max(0,na-c-6):na-c])
+ if tm-pr<0.20:return None
  for j in range(0,max(1,na-c-5)):
   if abs(md(sa[j:j+6])-tm)<0.12:return ("no_change",None)
  return ("insufficient_data",None)
@@ -126,106 +78,95 @@ def classify(t,v):
  for i in range(na):
   if ay[i]>=hi[i]-0.45:ct.append(at[i]);cy.append(ay[i])
  if len(ct)<15:ct,cy=at,ay
- nc=len(ct);s=rm(mf(cy),5);sa=rm(mf(ay),5)
+ nc=len(ct);mfa=mf(ay);s=rm(mf(cy),5);sa=rm(mfa,5);sm=mfa
  bg=md(s[:max(6,min(15,nc//4))])
  df=sorted(abs(s[i+1]-s[i]) for i in range(nc-1))
  sg=1.4826*(df[len(df)//2] if df else 0.0)
- tl=max(.04,2*sg);tg=max(.04,1.5*sg)
- r5=rol(s,5);cand=[]
- for k in range(6,nc-5):
+ r=tailc(at,sm)
+ if r is not None:return r
+ # ---- global hinge: flat before h, line after h (prefix-sum SSE) ----
+ px=[0.0];py=[0.0];qx=[0.0];qy=[0.0];qz=[0.0]
+ for x,y in zip(ct,s):
+  px.append(px[-1]+x);py.append(py[-1]+y);qx.append(qx[-1]+x*x);qy.append(qy[-1]+y*y);qz.append(qz[-1]+x*y)
+ def sf(a,b):
+  m=b-a
+  if m<3:return 1e18
+  d=py[b]-py[a]
+  return qy[b]-qy[a]-d*d/m
+ def sl(a,b):
+  m=b-a
+  if m<4:return 1e18
+  sx=px[b]-px[a];sy=py[b]-py[a];sxx=qx[b]-qx[a];sxy=qz[b]-qz[a];syy=qy[b]-qy[a]
+  d=m*sxx-sx*sx
+  if d<=0:return sf(a,b)
+  u=(m*sxy-sx*sy)/d;ic=(sy-u*sx)/m
+  return syy-2*u*sxy-2*ic*sy+u*u*sxx+2*u*ic*sx+m*ic*ic
+ bh=None
+ for h in range(6,nc-6):
+  if ct[h-1]-ct[0]<10 or ct[-1]-ct[h]<14:continue
+  e=sf(0,h)+sl(h,nc)
+  if bh is None or e<bh[0]:bh=(e,h)
+ if bh is None:return "no_change",None
+ h=bh[1];pre=md(s[:h])
+ u,ic=lq(ct[h:],s[h:])
+ late=md(s[-max(3,nc//8):])
+ jump=late-pre;rise=u*(ct[-1]-ct[h]);sig=max(0.08,2.5*sg)
+ pk=max(s);pi=s.index(pk)
+ # best persistent 15-reading level shift (locates small steps the hinge misses)
+ bk=None
+ for k in range(8,nc-7):
   if ct[k-1]-ct[0]<10 or ct[-1]-ct[k]<14:continue
-  cand.append((r5[k]-r5[k-5],k))
- cand.sort(reverse=True)
- def valid(k):
-  post=s[k+5:min(nc,k+25)];pre=s[max(0,k-25):max(0,k-5)]
-  if post and pre and md(post)-md(pre)>tg:return True
-  pl=md(s[max(0,k-15):k]);pk=max(s[k:min(nc,k+10)]) if k<nc else pl
-  ll=md(s[-max(3,nc//8):])
-  if pk-pl>0.15 and ll-pl<0.15:
-   c=0;t0=t1=None
-   for j in range(k,min(nc,k+8)):
-    if s[j]-pl>0.10:
-     c+=1
-     if t0 is None:t0=ct[j]
-     t1=ct[j]
-   if c>=2 and t1 is not None and t1-t0>=1.0:return True
-  return False
- best=None;seen=[]
- for d,k in cand:
-  if any(abs(k-q)<=5 for q in seen):continue
-  seen.append(k)
-  if d<=tl:break
-  if valid(k):best=(d,k);break
-  if len(seen)>=5:break
- if best is None:
-  pk=None;r3=rol(s,3);r10=rol(s,10)
-  for k in range(6,nc-3):
-   if ct[k-1]-ct[0]<10 or ct[-1]-ct[k]<14:continue
-   d=r3[k]-(r10[k-10] if k>=10 else md(s[:k]))
-   if d>0.12 and (pk is None or d>pk[0]):pk=(d,k)
-  if pk is not None and valid(pk[1]):best=pk
+  pk_=md(s[max(0,k-15):k]);qk_=md(s[k:min(nc,k+15)])
+  if qk_-pk_>max(0.08,2.0*sg) and late-pk_>0.06:
+   if bk is None or qk_-pk_>bk[0]:bk=(qk_-pk_,k,pk_,qk_)
+ lab=None;onset=None
+ # spike first: baseline just before the peak, big peak, late level back down
+ pre2=md(s[max(0,pi-25):pi]) if pi>0 else pre
+ if pk-pre2>0.18 and late-pre2<0.12:
+  thr=pre2+0.7*(pk-pre2);a=pi
+  while a>0 and s[a-1]>=thr:a-=1
+  b=pi
+  while b<nc-1 and s[b+1]>=thr:b+=1
+  cnt=sum(1 for k in range(a,b+1) if s[k]-pre2>0.10)
+  ret=md(s[b+1:min(nc,b+7)]) if b+1<nc else pre2
+  if cnt>=2 and ct[b]-ct[a]<=25 and ret-pre2<0.12 and nc-1-b>=7:
+   lab="spike_recovery"
+   onset=.5*(ct[a-1]+ct[a]) if a>0 else ct[a]
+ if lab is None and (jump>sig or rise>sig):
+  if rise>0.5*max(jump,0.01) and u>0.003:
+   lab="sustained_rise"
+   onset=min(max((pre-ic)/u,ct[0]),ct[-1])
+   thr2=pre+max(0.04,1.5*sg);fc=None
+   for j in range(h,nc-4):
+    if s[j]>thr2 and s[j+1]>thr2 and s[j+2]>thr2 and s[j+3]>thr2 and s[j+4]>thr2:
+     fc=ct[j];break
+   if fc is not None:onset=0.5*(onset+fc)
   else:
-   r=tailc(at,sa)
-   if r is not None:return r
-   return "no_change",None
- _,ks=best
- sl=[0.0]*nc
- for j in range(2,nc-2):sl[j]=(s[j+2]-s[j-2])/4.0
- h2=min(nc-3,ks+8);sm=max(sl[ks:h2+1]) if h2>=ks else 0.0;cut=.35*sm
- def wb(bl):
-  j=ks;on=None
-  while j>1:
-   if ct[j]-ct[j-1]>4:on=.5*(ct[j-1]+ct[j]);break
-   if sl[j-1]<=cut or s[j-1]<=bl+0.02:break
-   j-=1
-  if on is None:on=.5*(ct[j-1]+ct[j])
-  return j,on
- o1,_=wb(-9.0)
- bl=md(s[max(0,o1-20):max(0,o1-8)]) if o1-8>0 else bg
- o2,_=wb(bl)
- kk=kink(s,ct,max(6,o2-8),min(nc-8,o2+8))
- o=kk if kk is not None else o2
- onset=.5*(ct[o-1]+ct[o])
- bl=md(s[max(0,o-20):max(0,o-8)]) if o-8>0 else bg
- def shape(o):
-  pm=md(s[max(0,o-15):o]) if o>0 else bg
-  post=s[o:];np_=len(post);th=max(3,np_//3)
-  em=md(post[:th]);mm=md(post[th:2*np_//3]);lm=md(post[-th:])
-  pk=max(post) if post else pm
-  lx=ct[o+2*np_//5:];ly=s[o+2*np_//5:]
-  l6,_=lq(lx,ly) if len(lx)>1 and lx[-1]-lx[0]>=2 else (0.0,0.0)
-  if lm-pm<0.07:
-   return ("spike_recovery" if pk-pm>0.15 else None),pm,lm,pk
-  if pk-lm>0.12 and lm<pm+.5*(pk-pm):return "spike_recovery",pm,lm,pk
-  if (lm-mm>0.05 and l6>0.001) or l6>0.0025 or lm-em>0.2 or (lm-pm>0.6 and l6>0.001):return "sustained_rise",pm,lm,pk
-  return "step_stable",pm,lm,pk
- lab,pm,lm,pk=shape(o)
- if lab is None:return "no_change",None
- if lab=="sustained_rise":
-  cb,_=lq(ct[max(0,o-15):o],s[max(0,o-15):o]) if o-max(0,o-15)>=4 else (0.0,0.0)
-  ca,_=lq(ct[o:min(nc,o+15)],s[o:min(nc,o+15)]) if min(nc,o+15)-o>=4 else (0.0,0.0)
-  if not (ca>2.0*max(cb,0.001) and ca-cb>0.008):
-   h=hinge(s,ct,o-25,o+5,max(0.04,1.5*sg),bg)
-   if h is not None:
-    o=h;onset=.5*(ct[o-1]+ct[o])
-    lab2,pm,lm,pk=shape(o)
-    if lab2 is not None:lab=lab2
- if lab!="sustained_rise":
-  pl2=md(s[ks:min(nc,ks+10)])
-  if pl2-bl>0.05:
-   lov=bl+0.1*(pl2-bl);hiv=bl+0.9*(pl2-bl);tlo=thi=None
-   for j in range(max(0,o-5),min(nc,ks+11)):
-    if tlo is None and s[j]>=lov:tlo=ct[j]
-    if thi is None and s[j]>=hiv:thi=ct[j]
-   if tlo is not None and thi is not None and thi-tlo<7:
-    tg2=.5*(bl+pl2);j=min(nc-1,ks+5)
-    while j>0 and s[j]>tg2:j-=1
-    if j<ks+5:o=j+1;onset=.5*(ct[j]+ct[j+1])
-  lab2,pm,lm,pk=shape(o)
-  if lab2 is None:return "no_change",None
-  lab=lab2
+   lab="step_stable"
+   kk=bk[1] if bk is not None else h
+   mid=pre+0.5*jump;j=None
+   for k in range(max(0,kk-12),min(nc,kk+13)):
+    if s[k]>=mid:j=k;break
+   if j is None:onset=ct[kk]
+   elif j==0:onset=ct[0]
+   else:onset=.5*(ct[j-1]+ct[j])
+ if lab is None:
+  # extra step path: a persistent shift the global hinge missed entirely
+  if bk is not None:
+   _,k,pk_,qk_=bk
+   lab="step_stable"
+   mid=pk_+0.5*(qk_-pk_);j=None
+   for q in range(max(0,k-12),min(nc,k+13)):
+    if s[q]>=mid:j=q;break
+   if j is None:onset=ct[k]
+   elif j==0:onset=ct[0]
+   else:onset=.5*(ct[j-1]+ct[j])
+ if lab is None:
+  r=tailc(at,sm)
+  return r if r is not None else ("no_change",None)
+ # ---- post-hoc gates on the original active series ----
  ai=0
- while ai<na and at[ai]<ct[o]:ai+=1
+ while ai<na and at[ai]<onset:ai+=1
  tn=0
  for x in range(ai,na):
   if sa[x]-bg>0.08:tn+=1
@@ -238,7 +179,7 @@ def classify(t,v):
  conf=pn>=6 and ps>=10 and qn>=7 and qs>=14
  if not conf:
   if lab=="spike_recovery":return lab,onset
-  if qs>=14 and lm-pm>0.25:return lab,onset
+  if qs>=14 and late-pre>0.25:return lab,onset
   return "no_change",None
  return lab,onset
 def main():
